@@ -26,24 +26,27 @@ browser.commands.onCommand.addListener(async (command) => {
   }
 });
 
-browser.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
+browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  console.log('Background: Received message:', message);
+  
   if (message.action === 'get-tabs') {
-    try {
-      const tabs = await browser.tabs.query({});
+    console.log('Background: Getting tabs...');
+    browser.tabs.query({}).then(tabs => {
+      console.log('Background: Found', tabs.length, 'tabs');
       sendResponse(tabs);
-    } catch (error) {
-      console.error('Error getting tabs:', error);
+    }).catch(error => {
+      console.error('Background: Error getting tabs:', error);
       sendResponse([]);
-    }
-    return true;
+    });
+    return true; // Keep message channel open for async response
   }
   
   if (message.action === 'switch-tab') {
-    try {
-      await browser.tabs.update(message.tabId, { active: true });
-      await browser.windows.update(message.windowId, { focused: true });
-    } catch (error) {
-      console.error('Error switching to tab:', error);
-    }
+    console.log('Background: Switching to tab:', message.tabId);
+    browser.tabs.update(message.tabId, { active: true }).then(() => {
+      return browser.windows.update(message.windowId, { focused: true });
+    }).catch(error => {
+      console.error('Background: Error switching to tab:', error);
+    });
   }
 });

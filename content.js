@@ -60,11 +60,20 @@ function closeModal() {
 
 async function loadTabs() {
   try {
-    allTabs = await browser.runtime.sendMessage({ action: 'get-tabs' });
-    filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
-    renderTabs();
+    console.log('Content script: Requesting tabs from background...');
+    const response = await browser.runtime.sendMessage({ action: 'get-tabs' });
+    console.log('Content script: Received tabs:', response);
+    
+    if (response && Array.isArray(response)) {
+      allTabs = response;
+      filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
+      console.log('Content script: Processed', filteredTabs.length, 'tabs');
+      renderTabs();
+    } else {
+      console.error('Content script: Invalid response from background:', response);
+    }
   } catch (error) {
-    console.error('Error loading tabs:', error);
+    console.error('Content script: Error loading tabs:', error);
   }
 }
 
