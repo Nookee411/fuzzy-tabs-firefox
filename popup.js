@@ -6,12 +6,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadTabs();
   setupSearch();
   setupKeyboardNavigation();
-  
+ console.log('DOM LOADED') 
   // Notify background that popup is open
   browser.runtime.sendMessage({ action: 'popup-opened' });
 });
 
 document.addEventListener('beforeunload', () => {
+  console.log('Before unload');
+  // Notify background that popup is closing
+  browser.runtime.sendMessage({ action: 'popup-closed' });
+});
+document.addEventListener('pagehide', () => {
+  console.log('Before unload');
   // Notify background that popup is closing
   browser.runtime.sendMessage({ action: 'popup-closed' });
 });
