@@ -131,14 +131,21 @@ function setupSearch() {
       
       filteredTabs = matches;
     }
-    
+   searchInput.addEventListener('keydown', listener) 
     selectedIndex = 0;
     renderTabs();
   });
 }
 
 function setupKeyboardNavigation() {
+
+  const searchInput = document.getElementById('search');
+  searchInput.addEventListener('keydown', (e) => {
+
+    console.log(e.key)
+  })
   document.addEventListener('keydown', (e) => {
+    console.log('keydown')
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);

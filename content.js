@@ -4,6 +4,7 @@ let filteredTabs = [];
 let selectedIndex = 0;
 
 browser.runtime.onMessage.addListener((message) => {
+  console.log(message);
   if (message.action === 'toggle-tabs') {
     if (modalContainer) {
       cycleNext();
@@ -16,14 +17,6 @@ browser.runtime.onMessage.addListener((message) => {
 function cycleNext() {
   selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
   renderTabs();
-  scrollToSelected();
-}
-
-function scrollToSelected() {
-  const selectedItem = document.querySelector('.fuzzy-tabs-item.selected');
-  if (selectedItem) {
-    selectedItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
 }
 
 async function openModal() {
@@ -39,13 +32,13 @@ async function openModal() {
       </div>
     </div>
   `;
-  
+
   document.body.appendChild(modalContainer);
-  
+
   await loadTabs();
   setupSearch();
   setupKeyboardNavigation();
-  
+
   const searchInput = document.getElementById('fuzzy-tabs-search');
   searchInput.focus();
 }
@@ -60,46 +53,39 @@ function closeModal() {
 
 async function loadTabs() {
   try {
-    console.log('Content script: Requesting tabs from background...');
     const response = await browser.runtime.sendMessage({ action: 'get-tabs' });
-    console.log('Content script: Received tabs:', response);
     
-    if (response && Array.isArray(response)) {
-      // Sort tabs by lastAccessed time (most recent first)
-      allTabs = response.sort((a, b) => {
-        const aTime = a.lastAccessed || 0;
-        const bTime = b.lastAccessed || 0;
-        return bTime - aTime;
-      });
-      
-      filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
-      console.log('Content script: Processed', filteredTabs.length, 'tabs (sorted by recency)');
-      renderTabs();
-    } else {
-      console.error('Content script: Invalid response from background:', response);
-    }
+    // Sort tabs by lastAccessed time (most recent first)
+    allTabs = response.sort((a, b) => {
+      const aTime = a.lastAccessed || 0;
+      const bTime = b.lastAccessed || 0;
+      return bTime - aTime;
+    });
+    
+    filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
+    renderTabs();
   } catch (error) {
-    console.error('Content script: Error loading tabs:', error);
+    console.error('Error loading tabs:', error);
   }
 }
 
 function fuzzyScore(text, query) {
   if (!query) return { score: 1, matches: [] };
-  
+
   text = text.toLowerCase();
   query = query.toLowerCase();
-  
+
   let score = 0;
   let matches = [];
   let textIndex = 0;
   let queryIndex = 0;
   let consecutiveMatches = 0;
   let lastMatchIndex = -1;
-  
+
   while (queryIndex < query.length && textIndex < text.length) {
     if (text[textIndex] === query[queryIndex]) {
       matches.push(textIndex);
-      
+
       if (textIndex === lastMatchIndex + 1) {
         consecutiveMatches++;
         score += 10 + consecutiveMatches * 5;
@@ -107,36 +93,36 @@ function fuzzyScore(text, query) {
         consecutiveMatches = 1;
         score += 10;
       }
-      
+
       if (textIndex === 0) score += 20;
       if (textIndex === queryIndex) score += 15;
-      
+
       lastMatchIndex = textIndex;
       queryIndex++;
     }
     textIndex++;
   }
-  
+
   if (queryIndex < query.length) return null;
-  
+
   const queryRatio = query.length / text.length;
   score = score * queryRatio;
-  
+
   return { score, matches };
 }
 
 function fuzzyMatch(tab, query) {
   if (!query) return { tab, score: 1, titleMatches: [], urlMatches: [] };
-  
+
   const titleResult = fuzzyScore(tab.title || '', query);
   const urlResult = fuzzyScore(tab.url || '', query);
-  
+
   if (!titleResult && !urlResult) return null;
-  
+
   const titleScore = titleResult ? titleResult.score * 2 : 0;
   const urlScore = urlResult ? urlResult.score : 0;
   const totalScore = titleScore + urlScore;
-  
+
   return {
     tab,
     score: totalScore,
@@ -149,7 +135,7 @@ function setupSearch() {
   const searchInput = document.getElementById('fuzzy-tabs-search');
   searchInput.addEventListener('input', (e) => {
     const query = e.target.value.trim();
-    
+
     if (!query) {
       filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
     } else {
@@ -157,10 +143,10 @@ function setupSearch() {
         .map(tab => fuzzyMatch(tab, query))
         .filter(match => match !== null)
         .sort((a, b) => b.score - a.score);
-      
+
       filteredTabs = matches;
     }
-    
+
     selectedIndex = 0;
     renderTabs();
   });
@@ -168,7 +154,19 @@ function setupSearch() {
 
 function setupKeyboardNavigation() {
   const overlay = modalContainer.querySelector('.fuzzy-tabs-overlay');
-  
+
+  const searchInput = document.getElementById('fuzzy-tabs-search');
+  searchInput.addEventListener('blur', (e) => {
+
+    closeModal()
+  })
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) {
+      closeModal();
+    }
+  });
+
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) {
       closeModal();
@@ -180,47 +178,35 @@ function setupKeyboardNavigation() {
 
 function handleKeyDown(e) {
   if (!modalContainer) return;
-  
+
   if (e.key === 'ArrowDown') {
     e.preventDefault();
     selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
     renderTabs();
-    scrollToSelected();
   } else if (e.key === 'ArrowUp') {
     e.preventDefault();
     selectedIndex = Math.max(selectedIndex - 1, 0);
     renderTabs();
-    scrollToSelected();
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    const searchInput = document.getElementById('fuzzy-tabs-search');
-    const query = searchInput ? searchInput.value.trim() : '';
-    
-    if (filteredTabs.length === 0 && query) {
-      // No matching tabs, search on default search engine
-      openNewTabWithSearch(query);
-    } else if (filteredTabs[selectedIndex]) {
-      // Switch to selected tab
+    if (filteredTabs[selectedIndex]) {
       switchToTab(filteredTabs[selectedIndex].tab);
     }
-  } else if (e.key === 'Escape') {
-    e.preventDefault();
-    closeModal();
   }
 }
 
 function highlightMatches(text, matches) {
   if (!matches.length) return escapeHtml(text);
-  
+
   let result = '';
   let lastIndex = 0;
-  
+
   matches.forEach(matchIndex => {
     result += escapeHtml(text.substring(lastIndex, matchIndex));
     result += `<mark>${escapeHtml(text.charAt(matchIndex))}</mark>`;
     lastIndex = matchIndex + 1;
   });
-  
+
   result += escapeHtml(text.substring(lastIndex));
   return result;
 }
@@ -228,37 +214,17 @@ function highlightMatches(text, matches) {
 function renderTabs() {
   const tabsList = document.getElementById('fuzzy-tabs-list');
   if (!tabsList) return;
-  
-  tabsList.innerHTML = '';
-  
-  const searchInput = document.getElementById('fuzzy-tabs-search');
-  const query = searchInput ? searchInput.value.trim() : '';
 
-  if (filteredTabs.length === 0 && query) {
-    // Show "Search for..." option when no tabs match
-    const searchItem = document.createElement('div');
-    searchItem.className = 'fuzzy-tabs-item selected';
-    searchItem.innerHTML = `
-      <div style="margin-right: 12px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center;">🔍</div>
-      <div class="fuzzy-tabs-info">
-        <div class="fuzzy-tabs-title">Search for "${escapeHtml(query)}"</div>
-        <div class="fuzzy-tabs-url">Open new tab and search</div>
-      </div>
-    `;
-    
-    searchItem.addEventListener('click', () => openNewTabWithSearch(query));
-    tabsList.appendChild(searchItem);
-    return;
-  }
+  tabsList.innerHTML = '';
 
   filteredTabs.forEach((match, index) => {
     const tab = match.tab;
     const tabItem = document.createElement('div');
     tabItem.className = `fuzzy-tabs-item ${index === selectedIndex ? 'selected' : ''}`;
-    
+
     const highlightedTitle = highlightMatches(tab.title || 'Untitled', match.titleMatches);
     const highlightedUrl = highlightMatches(tab.url, match.urlMatches);
-    
+
     tabItem.innerHTML = `
       <img class="fuzzy-tabs-favicon" src="${tab.favIconUrl || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjZjVmNWY1Ii8+CjxwYXRoIGQ9Ik04IDRMMTAgNkg2TDggNFoiIGZpbGw9IiM5OTkiLz4KPC9zdmc+'}" alt="">
       <div class="fuzzy-tabs-info">
@@ -289,14 +255,5 @@ async function switchToTab(tab) {
     closeModal();
   } catch (error) {
     console.error('Error switching to tab:', error);
-  }
-}
-
-async function openNewTabWithSearch(query) {
-  try {
-    await browser.runtime.sendMessage({ action: 'search-new-tab', query: query });
-    closeModal();
-  } catch (error) {
-    console.error('Error opening new tab with search:', error);
   }
 }
