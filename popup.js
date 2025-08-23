@@ -17,9 +17,16 @@ document.addEventListener('beforeunload', () => {
   browser.runtime.sendMessage({ action: 'popup-closed' });
 });
 document.addEventListener('pagehide', () => {
-  console.log('Before unload');
+  console.log('Page hiding');
   // Notify background that popup is closing
   browser.runtime.sendMessage({ action: 'popup-closed' });
+});
+
+document.addEventListener('visibilitychange', () => {
+  console.log('Visibility changed:', document.visibilityState);
+  if (document.visibilityState === 'hidden') {
+    browser.runtime.sendMessage({ action: 'popup-closed' });
+  }
 });
 
 // Listen for messages from background script
@@ -146,6 +153,7 @@ function setupKeyboardNavigation() {
         switchToTab(filteredTabs[selectedIndex].tab);
       }
     } else if (e.key === 'Escape') {
+      browser.runtime.sendMessage({ action: 'popup-closed' });
       window.close();
     }
   });
@@ -205,6 +213,7 @@ function escapeHtml(text) {
 
 async function switchToTab(tab) {
   try {
+    browser.runtime.sendMessage({ action: 'popup-closed' });
     await browser.tabs.update(tab.id, { active: true });
     await browser.windows.update(tab.windowId, { focused: true });
     window.close();

@@ -1,0 +1,127 @@
+#fuzzy-tabs-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 2147483647;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+.fuzzy-tabs-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+}
+
+.fuzzy-tabs-popup {
+  width: 500px;
+  max-width: 90vw;
+  max-height: 80vh;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  overflow: hidden;
+  animation: fuzzy-tabs-fadeIn 0.15s ease-out;
+}
+
+@keyframes fuzzy-tabs-fadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+#fuzzy-tabs-search {
+  width: 100%;
+  padding: 16px;
+  border: none;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 16px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+#fuzzy-tabs-search:focus {
+  border-bottom-color: #4285f4;
+}
+
+#fuzzy-tabs-list {
+  max-height: 400px;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.fuzzy-tabs-item {
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background-color 0.1s;
+}
+
+.fuzzy-tabs-item:hover,
+.fuzzy-tabs-item.selected {
+  background-color: #f0f8ff;
+}
+
+.fuzzy-tabs-item.selected {
+  background-color: #4285f4;
+  color: white;
+}
+
+.fuzzy-tabs-favicon {
+  width: 16px;
+  height: 16px;
+  margin-right: 12px;
+  flex-shrink: 0;
+}
+
+.fuzzy-tabs-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fuzzy-tabs-title {
+  font-weight: 500;
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+
+.fuzzy-tabs-url {
+  font-size: 12px;
+  color: #666;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fuzzy-tabs-item.selected .fuzzy-tabs-url {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+mark {
+  background-color: #ffeb3b;
+  color: #333;
+  padding: 0;
+  border-radius: 2px;
+}
+
+.fuzzy-tabs-item.selected mark {
+  background-color: #fff176;
+  color: #333;
+}
