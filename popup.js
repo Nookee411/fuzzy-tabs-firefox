@@ -6,6 +6,29 @@ document.addEventListener('DOMContentLoaded', async () => {
   await loadTabs();
   setupSearch();
   setupKeyboardNavigation();
+  
+  // Notify background that popup is open
+  browser.runtime.sendMessage({ action: 'popup-opened' });
+});
+
+document.addEventListener('beforeunload', () => {
+  // Notify background that popup is closing
+  browser.runtime.sendMessage({ action: 'popup-closed' });
+});
+
+// Listen for messages from background script
+browser.runtime.onMessage.addListener((message) => {
+  if (message.action === 'cycle-next') {
+    selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
+    renderTabs();
+  } else if (message.action === 'cycle-prev') {
+    selectedIndex = Math.max(selectedIndex - 1, 0);
+    renderTabs();
+  } else if (message.action === 'select-current') {
+    if (filteredTabs[selectedIndex]) {
+      switchToTab(filteredTabs[selectedIndex].tab);
+    }
+  }
 });
 
 async function loadTabs() {
