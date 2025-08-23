@@ -49,4 +49,13 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
       console.error('Background: Error switching to tab:', error);
     });
   }
+  
+  if (message.action === 'search-new-tab') {
+    console.log('Background: Opening new tab with search:', message.query);
+    browser.tabs.create({
+      url: `https://www.google.com/search?q=${encodeURIComponent(message.query)}`
+    }).catch(error => {
+      console.error('Background: Error creating new tab:', error);
+    });
+  }
 });

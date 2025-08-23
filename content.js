@@ -65,9 +65,15 @@ async function loadTabs() {
     console.log('Content script: Received tabs:', response);
     
     if (response && Array.isArray(response)) {
-      allTabs = response;
+      // Sort tabs by lastAccessed time (most recent first)
+      allTabs = response.sort((a, b) => {
+        const aTime = a.lastAccessed || 0;
+        const bTime = b.lastAccessed || 0;
+        return bTime - aTime;
+      });
+      
       filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
-      console.log('Content script: Processed', filteredTabs.length, 'tabs');
+      console.log('Content script: Processed', filteredTabs.length, 'tabs (sorted by recency)');
       renderTabs();
     } else {
       console.error('Content script: Invalid response from background:', response);
@@ -187,7 +193,14 @@ function handleKeyDown(e) {
     scrollToSelected();
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    if (filteredTabs[selectedIndex]) {
+    const searchInput = document.getElementById('fuzzy-tabs-search');
+    const query = searchInput ? searchInput.value.trim() : '';
+    
+    if (filteredTabs.length === 0 && query) {
+      // No matching tabs, search on default search engine
+      openNewTabWithSearch(query);
+    } else if (filteredTabs[selectedIndex]) {
+      // Switch to selected tab
       switchToTab(filteredTabs[selectedIndex].tab);
     }
   } else if (e.key === 'Escape') {
@@ -217,6 +230,26 @@ function renderTabs() {
   if (!tabsList) return;
   
   tabsList.innerHTML = '';
+  
+  const searchInput = document.getElementById('fuzzy-tabs-search');
+  const query = searchInput ? searchInput.value.trim() : '';
+
+  if (filteredTabs.length === 0 && query) {
+    // Show "Search for..." option when no tabs match
+    const searchItem = document.createElement('div');
+    searchItem.className = 'fuzzy-tabs-item selected';
+    searchItem.innerHTML = `
+      <div style="margin-right: 12px; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center;">🔍</div>
+      <div class="fuzzy-tabs-info">
+        <div class="fuzzy-tabs-title">Search for "${escapeHtml(query)}"</div>
+        <div class="fuzzy-tabs-url">Open new tab and search</div>
+      </div>
+    `;
+    
+    searchItem.addEventListener('click', () => openNewTabWithSearch(query));
+    tabsList.appendChild(searchItem);
+    return;
+  }
 
   filteredTabs.forEach((match, index) => {
     const tab = match.tab;
@@ -256,5 +289,14 @@ async function switchToTab(tab) {
     closeModal();
   } catch (error) {
     console.error('Error switching to tab:', error);
+  }
+}
+
+async function openNewTabWithSearch(query) {
+  try {
+    await browser.runtime.sendMessage({ action: 'search-new-tab', query: query });
+    closeModal();
+  } catch (error) {
+    console.error('Error opening new tab with search:', error);
   }
 }
