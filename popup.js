@@ -11,21 +11,91 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadTabs() {
   try {
     allTabs = await browser.tabs.query({});
-    filteredTabs = [...allTabs];
+    filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
     renderTabs();
   } catch (error) {
     console.error('Error loading tabs:', error);
   }
 }
 
+function fuzzyScore(text, query) {
+  if (!query) return { score: 1, matches: [] };
+  
+  text = text.toLowerCase();
+  query = query.toLowerCase();
+  
+  let score = 0;
+  let matches = [];
+  let textIndex = 0;
+  let queryIndex = 0;
+  let consecutiveMatches = 0;
+  let lastMatchIndex = -1;
+  
+  while (queryIndex < query.length && textIndex < text.length) {
+    if (text[textIndex] === query[queryIndex]) {
+      matches.push(textIndex);
+      
+      if (textIndex === lastMatchIndex + 1) {
+        consecutiveMatches++;
+        score += 10 + consecutiveMatches * 5;
+      } else {
+        consecutiveMatches = 1;
+        score += 10;
+      }
+      
+      if (textIndex === 0) score += 20;
+      if (textIndex === queryIndex) score += 15;
+      
+      lastMatchIndex = textIndex;
+      queryIndex++;
+    }
+    textIndex++;
+  }
+  
+  if (queryIndex < query.length) return null;
+  
+  const queryRatio = query.length / text.length;
+  score = score * queryRatio;
+  
+  return { score, matches };
+}
+
+function fuzzyMatch(tab, query) {
+  if (!query) return { tab, score: 1, titleMatches: [], urlMatches: [] };
+  
+  const titleResult = fuzzyScore(tab.title || '', query);
+  const urlResult = fuzzyScore(tab.url || '', query);
+  
+  if (!titleResult && !urlResult) return null;
+  
+  const titleScore = titleResult ? titleResult.score * 2 : 0;
+  const urlScore = urlResult ? urlResult.score : 0;
+  const totalScore = titleScore + urlScore;
+  
+  return {
+    tab,
+    score: totalScore,
+    titleMatches: titleResult ? titleResult.matches : [],
+    urlMatches: urlResult ? urlResult.matches : []
+  };
+}
+
 function setupSearch() {
   const searchInput = document.getElementById('search');
   searchInput.addEventListener('input', (e) => {
-    const query = e.target.value.toLowerCase();
-    filteredTabs = allTabs.filter(tab => 
-      tab.title.toLowerCase().includes(query) || 
-      tab.url.toLowerCase().includes(query)
-    );
+    const query = e.target.value.trim();
+    
+    if (!query) {
+      filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
+    } else {
+      const matches = allTabs
+        .map(tab => fuzzyMatch(tab, query))
+        .filter(match => match !== null)
+        .sort((a, b) => b.score - a.score);
+      
+      filteredTabs = matches;
+    }
+    
     selectedIndex = 0;
     renderTabs();
   });
@@ -44,7 +114,7 @@ function setupKeyboardNavigation() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (filteredTabs[selectedIndex]) {
-        switchToTab(filteredTabs[selectedIndex]);
+        switchToTab(filteredTabs[selectedIndex].tab);
       }
     } else if (e.key === 'Escape') {
       window.close();
@@ -52,19 +122,39 @@ function setupKeyboardNavigation() {
   });
 }
 
+function highlightMatches(text, matches) {
+  if (!matches.length) return escapeHtml(text);
+  
+  let result = '';
+  let lastIndex = 0;
+  
+  matches.forEach(matchIndex => {
+    result += escapeHtml(text.substring(lastIndex, matchIndex));
+    result += `<mark>${escapeHtml(text.charAt(matchIndex))}</mark>`;
+    lastIndex = matchIndex + 1;
+  });
+  
+  result += escapeHtml(text.substring(lastIndex));
+  return result;
+}
+
 function renderTabs() {
   const tabsList = document.getElementById('tabs-list');
   tabsList.innerHTML = '';
 
-  filteredTabs.forEach((tab, index) => {
+  filteredTabs.forEach((match, index) => {
+    const tab = match.tab;
     const tabItem = document.createElement('div');
     tabItem.className = `tab-item ${index === selectedIndex ? 'selected' : ''}`;
+    
+    const highlightedTitle = highlightMatches(tab.title || 'Untitled', match.titleMatches);
+    const highlightedUrl = highlightMatches(tab.url, match.urlMatches);
     
     tabItem.innerHTML = `
       <img class="tab-favicon" src="${tab.favIconUrl || 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjE2IiBmaWxsPSIjZjVmNWY1Ii8+CjxwYXRoIGQ9Ik04IDRMMTAgNkg2TDggNFoiIGZpbGw9IiM5OTkiLz4KPC9zdmc+'}" alt="">
       <div class="tab-info">
-        <div class="tab-title">${escapeHtml(tab.title || 'Untitled')}</div>
-        <div class="tab-url">${escapeHtml(tab.url)}</div>
+        <div class="tab-title">${highlightedTitle}</div>
+        <div class="tab-url">${highlightedUrl}</div>
       </div>
     `;
 
