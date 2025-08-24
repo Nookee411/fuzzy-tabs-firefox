@@ -2,11 +2,14 @@ let modalContainer = null;
 let allTabs = [];
 let filteredTabs = [];
 let selectedIndex = 0;
+let mouseSelectionDisabled = false;
+let autoSelect = false;
 
 browser.runtime.onMessage.addListener((message) => {
   console.log('front', message);
   if (message.action === 'toggle-tabs') {
     if (modalContainer) {
+      autoSelect = true;
       cycleNext();
     } else {
       openModal();
@@ -33,6 +36,10 @@ function cyclePrev() {
 async function openModal() {
   if (modalContainer) return;
 
+  // Disable mouse selection when modal opens
+  mouseSelectionDisabled = true;
+  autoSelect = false;
+
   modalContainer = document.createElement('div');
   modalContainer.id = 'fuzzy-tabs-modal';
   modalContainer.innerHTML = `
@@ -52,6 +59,11 @@ async function openModal() {
 
   const searchInput = document.getElementById('fuzzy-tabs-search');
   searchInput.focus();
+
+  // Re-enable mouse selection after a short delay or on first mouse movement
+  setTimeout(() => {
+    mouseSelectionDisabled = false;
+  }, 500); // 500ms delay to prevent accidental selection
 }
 
 function closeModal() {
@@ -59,20 +71,21 @@ function closeModal() {
     modalContainer.remove();
     modalContainer = null;
     selectedIndex = 0;
+    mouseSelectionDisabled = false;
   }
 }
 
 async function loadTabs() {
   try {
     const response = await browser.runtime.sendMessage({ action: 'get-tabs' });
-    
+
     // Sort tabs by lastAccessed time (most recent first)
     allTabs = response.sort((a, b) => {
       const aTime = a.lastAccessed || 0;
       const bTime = b.lastAccessed || 0;
       return bTime - aTime;
     });
-    
+
     filteredTabs = allTabs.map(tab => ({ tab, score: 1, titleMatches: [], urlMatches: [] }));
     renderTabs();
   } catch (error) {
@@ -179,11 +192,25 @@ function setupKeyboardNavigation() {
   });
 
   document.addEventListener('keydown', handleKeyDown);
+  document.addEventListener('keyup', handelKeyUp);
 }
 
-function handleKeyDown(e) {
-  console.log(e)
+function handelKeyUp(e) {
   if (!modalContainer) return;
+  if(e.key.includes('Shift') || e.key === 'Meta') {
+  if(!e.ctrlKey && !e.shiftKey && autoSelect)  {
+      switchToTab(filteredTabs[selectedIndex].tab);
+    }
+  }
+
+}
+function handleKeyDown(e) {
+  if (!modalContainer) return;
+
+  // Enable mouse selection when user starts using keyboard
+  if (mouseSelectionDisabled && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    mouseSelectionDisabled = false;
+  }
 
   if (e.key === 'ArrowDown') {
     e.preventDefault();
@@ -241,8 +268,10 @@ function renderTabs() {
 
     tabItem.addEventListener('click', () => switchToTab(tab));
     tabItem.addEventListener('mouseenter', () => {
-      selectedIndex = index;
-      renderTabs();
+      if (!mouseSelectionDisabled) {
+        selectedIndex = index;
+        renderTabs();
+      }
     });
 
     tabsList.appendChild(tabItem);
