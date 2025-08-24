@@ -24,15 +24,21 @@
 .fuzzy-tabs-popup {
   width: 500px;
   max-width: 90vw;
+  height: 480px;
   max-height: 80vh;
   background: black;
   color: white;
   border-radius: 8px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+  position: relative;
   overflow: hidden;
 }
 
 #fuzzy-tabs-search {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   width: 100%;
   padding: 16px;
   border: none;
@@ -42,6 +48,7 @@
   box-sizing: border-box;
   background: black;
   color: white;
+  z-index: 10;
 }
 
 #fuzzy-tabs-search:focus {
@@ -49,7 +56,11 @@
 }
 
 #fuzzy-tabs-list {
-  max-height: 400px;
+  position: absolute;
+  top: 57px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   overflow-y: auto;
   padding: 8px 0;
 }
