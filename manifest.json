@@ -29,6 +29,12 @@
       "suggested_key": {
         "default": "Ctrl+Shift+U"
       }
+    },
+
+    "toggle-tabs-prev": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+I"
+      }
     }
   }
 }

@@ -16,6 +16,7 @@ async function sendMessageToContentScript(tabId, message, retries = 3) {
 }
 
 browser.commands.onCommand.addListener(async (command) => {
+  console.log('Background: Command:', command);
   if (command === "toggle-tabs") {
     const tabs = await browser.tabs.query({ active: true, currentWindow: true });
     const activeTab = tabs[0];
@@ -24,7 +25,17 @@ browser.commands.onCommand.addListener(async (command) => {
       await sendMessageToContentScript(activeTab.id, { action: 'toggle-tabs' });
     }
   }
+  if (command === "toggle-tabs-prev") {
+    const tabs = await browser.tabs.query({ active: true, currentWindow: true });
+    const activeTab = tabs[0];
+    
+    if (activeTab) {
+      await sendMessageToContentScript(activeTab.id, { action: 'toggle-tabs-prev' });
+    }
+  }
 });
+
+
 
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('Background: Received message:', message);

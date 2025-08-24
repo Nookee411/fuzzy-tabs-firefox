@@ -2,6 +2,7 @@ let allTabs = [];
 let filteredTabs = [];
 let selectedIndex = 0;
 
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadTabs();
   setupSearch();
@@ -30,20 +31,20 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // Listen for messages from background script
-browser.runtime.onMessage.addListener((message) => {
-  if (message.action === 'cycle-next') {
-    selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
-    renderTabs();
-  } else if (message.action === 'cycle-prev') {
-    selectedIndex = Math.max(selectedIndex - 1, 0);
-    renderTabs();
-  } else if (message.action === 'select-current') {
-    if (filteredTabs[selectedIndex]) {
-      switchToTab(filteredTabs[selectedIndex].tab);
-    }
-  }
-});
-
+// browser.runtime.onMessage.addListener((message) => {
+//   if (message.action === 'cycle-next') {
+//     selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
+//     renderTabs();
+//   } else if (message.action === 'cycle-prev') {
+//     selectedIndex = Math.max(selectedIndex - 1, 0);
+//     renderTabs();
+//   } else if (message.action === 'select-current') {
+//     if (filteredTabs[selectedIndex]) {
+//       switchToTab(filteredTabs[selectedIndex].tab);
+//     }
+//   }
+// });
+//
 async function loadTabs() {
   try {
     allTabs = await browser.tabs.query({});
@@ -138,32 +139,29 @@ function setupSearch() {
 }
 
 function setupKeyboardNavigation() {
-
-  const searchInput = document.getElementById('search');
-  searchInput.addEventListener('keydown', (e) => {
-
-    console.log(e.key)
+  document.addEventListener('keyup', (e) => {
+   console.log(e)
   })
-  document.addEventListener('keydown', (e) => {
-    console.log('keydown')
-    if (e.key === 'ArrowDown') {
-      e.preventDefault();
-      selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
-      renderTabs();
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      selectedIndex = Math.max(selectedIndex - 1, 0);
-      renderTabs();
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      if (filteredTabs[selectedIndex]) {
-        switchToTab(filteredTabs[selectedIndex].tab);
-      }
-    } else if (e.key === 'Escape') {
-      browser.runtime.sendMessage({ action: 'popup-closed' });
-      window.close();
-    }
-  });
+  // document.addEventListener('keydown', (e) => {
+  //   console.log('keydown')
+  //   if (e.key === 'ArrowDown') {
+  //     e.preventDefault();
+  //     selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
+  //     renderTabs();
+  //   } else if (e.key === 'ArrowUp') {
+  //     e.preventDefault();
+  //     selectedIndex = Math.max(selectedIndex - 1, 0);
+  //     renderTabs();
+  //   } else if (e.key === 'Enter') {
+  //     e.preventDefault();
+  //     if (filteredTabs[selectedIndex]) {
+  //       switchToTab(filteredTabs[selectedIndex].tab);
+  //     }
+  //   } else if (e.key === 'Escape') {
+  //     browser.runtime.sendMessage({ action: 'popup-closed' });
+  //     window.close();
+  //   }
+  // });
 }
 
 function highlightMatches(text, matches) {

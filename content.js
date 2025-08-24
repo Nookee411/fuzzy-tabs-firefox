@@ -4,10 +4,17 @@ let filteredTabs = [];
 let selectedIndex = 0;
 
 browser.runtime.onMessage.addListener((message) => {
-  console.log(message);
+  console.log('front', message);
   if (message.action === 'toggle-tabs') {
     if (modalContainer) {
       cycleNext();
+    } else {
+      openModal();
+    }
+  }
+  if (message.action === 'toggle-tabs-prev') {
+    if (modalContainer) {
+      cyclePrev();
     } else {
       openModal();
     }
@@ -16,6 +23,10 @@ browser.runtime.onMessage.addListener((message) => {
 
 function cycleNext() {
   selectedIndex = Math.min(selectedIndex + 1, filteredTabs.length - 1);
+  renderTabs();
+}
+function cyclePrev() {
+  selectedIndex = Math.max(selectedIndex - 1, 0);
   renderTabs();
 }
 
@@ -167,16 +178,11 @@ function setupKeyboardNavigation() {
     }
   });
 
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) {
-      closeModal();
-    }
-  });
-
   document.addEventListener('keydown', handleKeyDown);
 }
 
 function handleKeyDown(e) {
+  console.log(e)
   if (!modalContainer) return;
 
   if (e.key === 'ArrowDown') {
