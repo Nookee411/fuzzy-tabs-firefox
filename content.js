@@ -7,6 +7,14 @@ let autoSelect = false;
 let lastMousePosition = { x: 0, y: 0 };
 let hasMouseMoved = false;
 
+// Adjustable fuzzy search settings
+const FUZZY_SEARCH_CONFIG = {
+  minScore: 6,           // Minimum score threshold (higher = fewer results)
+  maxResults: 20,        // Maximum number of results to show
+  titleWeight: 2,        // Weight multiplier for title matches
+  urlWeight: 1           // Weight multiplier for URL matches
+};
+
 browser.runtime.onMessage.addListener((message) => {
   console.log('front', message);
   if (message.action === 'toggle-tabs') {
@@ -168,9 +176,12 @@ function fuzzyMatch(tab, query) {
 
   if (!titleResult && !urlResult) return null;
 
-  const titleScore = titleResult ? titleResult.score * 2 : 0;
-  const urlScore = urlResult ? urlResult.score : 0;
+  const titleScore = titleResult ? titleResult.score * FUZZY_SEARCH_CONFIG.titleWeight : 0;
+  const urlScore = urlResult ? urlResult.score * FUZZY_SEARCH_CONFIG.urlWeight : 0;
   const totalScore = titleScore + urlScore;
+
+  // Filter out results below minimum score threshold
+  if (totalScore < FUZZY_SEARCH_CONFIG.minScore) return null;
 
   return {
     tab,
@@ -191,7 +202,8 @@ function setupSearch() {
       const matches = allTabs
         .map(tab => fuzzyMatch(tab, query))
         .filter(match => match !== null)
-        .sort((a, b) => b.score - a.score);
+        .sort((a, b) => b.score - a.score)
+        .slice(0, FUZZY_SEARCH_CONFIG.maxResults);
 
       filteredTabs = matches;
     }
@@ -283,16 +295,40 @@ function handleKeyDown(e) {
 
 function highlightMatches(text, matches) {
   if (!matches.length) return escapeHtml(text);
-
+  
+  // Group consecutive match indices into ranges
+  const ranges = [];
+  let rangeStart = matches[0];
+  let rangeEnd = matches[0];
+  
+  for (let i = 1; i < matches.length; i++) {
+    if (matches[i] === rangeEnd + 1) {
+      // Consecutive match, extend current range
+      rangeEnd = matches[i];
+    } else {
+      // Non-consecutive match, close current range and start new one
+      ranges.push({ start: rangeStart, end: rangeEnd });
+      rangeStart = matches[i];
+      rangeEnd = matches[i];
+    }
+  }
+  
+  // Add the final range
+  ranges.push({ start: rangeStart, end: rangeEnd });
+  
+  // Build the highlighted string using ranges
   let result = '';
   let lastIndex = 0;
-
-  matches.forEach(matchIndex => {
-    result += escapeHtml(text.substring(lastIndex, matchIndex));
-    result += `<mark>${escapeHtml(text.charAt(matchIndex))}</mark>`;
-    lastIndex = matchIndex + 1;
+  
+  ranges.forEach(range => {
+    // Add text before this range
+    result += escapeHtml(text.substring(lastIndex, range.start));
+    // Add highlighted text for this range
+    result += `<mark>${escapeHtml(text.substring(range.start, range.end + 1))}</mark>`;
+    lastIndex = range.end + 1;
   });
-
+  
+  // Add remaining text
   result += escapeHtml(text.substring(lastIndex));
   return result;
 }
